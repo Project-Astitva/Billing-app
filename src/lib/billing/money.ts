@@ -36,6 +36,19 @@ export function parseScaled(value: string | number, scale: number, label = "valu
   return scaled;
 }
 
+/**
+ * The reverse of parseScaled, giving the shortest decimal text:
+ *   scaledToDecimalString(1500, 3) → "1.5"     scaledToDecimalString(1800, 2) → "18"
+ * Used to store quantities and percentages in Decimal columns without float maths.
+ */
+export function scaledToDecimalString(scaled: number, scale: number): string {
+  if (!Number.isSafeInteger(scaled) || scaled < 0) throw new RangeError(`Bad scaled value ${scaled}`);
+  const text = String(scaled).padStart(scale + 1, "0");
+  const whole = text.slice(0, text.length - scale);
+  const fraction = text.slice(text.length - scale).replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : whole;
+}
+
 /** "11,000.50" or "₹ 11000.5" → 1100050 paise. */
 export function rupeesToPaise(rupees: string | number): number {
   const cleaned = typeof rupees === "string" ? rupees.replace(/[₹\s]/g, "") : rupees;
@@ -75,4 +88,10 @@ export function assertPaise(paise: number, options: { allowNegative?: boolean } 
   if (Math.abs(paise) > MAX_PAISE) {
     throw new RangeError(`Amount is too large (max ${formatINR(MAX_PAISE)})`);
   }
+}
+
+/** Paise → plain rupee text for an input box: 1100050 → "11000.50" (no ₹, no commas). */
+export function paiseToRupeesInput(paise: number): string {
+  assertPaise(paise);
+  return `${Math.floor(paise / 100)}.${String(paise % 100).padStart(2, "0")}`;
 }

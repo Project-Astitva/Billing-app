@@ -37,6 +37,12 @@ const MESSAGES: Record<GstinProblem, string> = {
   checksum: "GSTIN check digit does not match – please re-check for typos",
 };
 
+/** What is wrong with a GSTIN in words, or null if it is valid. Expects upper-case input. */
+export function gstinMessage(gstin: string): string | null {
+  const problem = gstinProblem(gstin);
+  return problem ? MESSAGES[problem] : null;
+}
+
 /** zod schema: trims, upper-cases, then validates a GSTIN. */
 export const gstinSchema = z
   .string()

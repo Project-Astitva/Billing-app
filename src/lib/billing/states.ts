@@ -60,3 +60,34 @@ export function placeOfSupplyLabel(code: string): string {
   if (!name) throw new RangeError(`Unknown state code "${code}"`);
   return `${name} (${code})`;
 }
+
+/** Short names people type for a state, e.g. "MH" or "UP". */
+const STATE_ALIASES: Record<string, string> = {
+  jk: "01", jandk: "01", hp: "02", pb: "03", ch: "04", uk: "05", hr: "06", dl: "07", newdelhi: "07",
+  rj: "08", up: "09", br: "10", sk: "11", ar: "12", nl: "13", mn: "14", mz: "15", tr: "16", ml: "17",
+  as: "18", wb: "19", jh: "20", od: "21", or: "21", orissa: "21", cg: "22", mp: "23", gj: "24",
+  dnh: "26", dd: "26", damananddiu: "26", mh: "27", ka: "29", ga: "30", ld: "31", kl: "32", tn: "33",
+  py: "34", pondicherry: "34", an: "35", ts: "36", tg: "36", ap: "37", la: "38",
+};
+
+const squash = (text: string) => text.toLowerCase().replace(/&/g, "and").replace(/[^a-z]/g, "");
+
+/**
+ * The state someone typed, as its code: "Gujarat", "gujarat", "24", "Gujarat (24)", "MH", "Maha"
+ * (a unique start of a name). null when it isn't clear which state is meant.
+ */
+export function findStateCode(text: string): StateCode | null {
+  const raw = text.trim();
+  const code = /^\D*?\(?(\d{1,2})\)?\s*$/.exec(raw)?.[1]?.padStart(2, "0");
+  if (code && isValidStateCode(code)) return code;
+
+  const key = squash(raw);
+  if (!key) return null;
+  const exact = INDIAN_STATES.find((s) => squash(s.name) === key);
+  if (exact) return exact.code;
+  const alias = STATE_ALIASES[key];
+  if (alias && isValidStateCode(alias)) return alias;
+  if (key.length < 3) return null;
+  const starts = INDIAN_STATES.filter((s) => squash(s.name).startsWith(key));
+  return starts.length === 1 ? starts[0].code : null;
+}

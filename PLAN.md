@@ -12,6 +12,9 @@ A GST billing (tax invoice) app for **Project Astitva**, a GST-registered busine
 
 Bills are created from:
 1. **Website** – form to create bills, bill list, customers, items, settings, admin pages.
+   New customer can be filled from a screenshot or photo: free OCR (tesseract.js) reads it in the
+   browser, simple rules pick out GSTIN (with check digit), state, PIN, phone, email and labelled
+   name/address; the rest is typed by hand. Nothing is uploaded or saved by the reading itself.
 2. **Telegram bot** – user sends bill details in chat, confirms, gets the PDF back in the chat.
 3. **API for a "home application"** – LATER PHASE, not in the first version. Keep the billing
    logic in a reusable "billing core" so an API can be added later without changes elsewhere.
@@ -51,8 +54,9 @@ Note: Amplify cannot connect into a private AWS VPC, so we use Neon (over SSL), 
 - State: Gujarat, state code 24
 - Phone: 90814 45214
 - Email: Info.projectastitva@gmail.com
-- Bank: HDFC Bank – account number, IFSC and holder name are entered by the admin in Settings
-  (do not hardcode them).
+- Bank: each account has its own (Astitva: HDFC, Cosmox: Axis, Akshar: ICICI). A migration fills
+  them once into empty fields; after that the admin edits them in Settings (do not hardcode them in code).
+- UPI QR: one image per account, `public/upi-<account>.png`, printed under the bank details.
 - Logo: `public/logo.png`
 
 These live in a `business_settings` table, editable by the admin. Seed the values above.
@@ -69,13 +73,13 @@ Match the layout of `docs/sample-bill.pdf`:
 3. **Items table** – Item (name + smaller description line), HSN/SAC, Qty, Rate, Disc %, GST %,
    CGST/SGST (or IGST), Total.
 4. **Left:** Amount in Words (Indian system: "Twelve Thousand Nine Hundred and Eighty Rupees Only"),
-   Bank Details. **Right:** Subtotal, CGST Total, SGST Total (or IGST Total), Grand Total.
+   Payment Details (bank, A/C name, A/C no., IFSC) with the UPI QR code below. **Right:** Subtotal, CGST Total, SGST Total (or IGST Total), Grand Total.
 5. **GST Tax Breakdown (Statutory)** table grouped by rate: Rate %, Taxable Value, CGST, SGST (or IGST), Total Tax.
 6. **Footer** – Terms & Conditions, Notes (defaults from settings), "For PROJECT ASTITVA" + Authorized Signatory.
 
 Fixes compared with the sample (must do):
 - Customer state comes from a separate state field (sample wrongly shows "Gujarat-395005, West Bengal").
-- HSN/SAC is required for every item (sample shows "-").
+- HSN/SAC column stays on the bill. The code is optional per item/line (owner's decision, 24 Dec 2026); a line without one prints "–". If given, it must be 4, 6 or 8 digits.
 - Amounts must never wrap mid-number (sample shows "₹11,000.0 0").
 - Add "Reverse Charge: No" (or Yes) line.
 - "Authorized Signatory" text appears once.
@@ -86,9 +90,21 @@ Fixes compared with the sample (must do):
 
 ## 5. Bill numbers
 
-- Format: `PA` + 4 digits → `PA0001`, `PA0002`, … (max 16 chars per GST rule).
+- **Three accounts** (owner's decision, 25 Dec 2026). The account is chosen first when a bill is
+  started and can be changed while the bill is a draft; once issued it is fixed.
+
+  | Account | Numbers | GST |
+  |---|---|---|
+  | Project Astitva | `PA0001`, `PA0002`, … | Yes – tax invoice with GSTIN, HSN/SAC, CGST/SGST or IGST |
+  | Project Cosmox | `PC0001`, `PC0002`, … | No – plain "INVOICE", nothing about GST anywhere |
+  | Project Akshar | `PAX0001`, `PAX0002`, … | No – plain "INVOICE", nothing about GST anywhere |
+
+  Each account has its own business details, bank account, default terms and number settings
+  (Settings has one tab per account). Customers and items are shared by all three.
+- Format: prefix + 4 digits → `PA0001`, `PA0002`, … (max 16 chars per GST rule).
 - Assigned **only when a draft is issued**, never for drafts.
-- One series shared by website and Telegram (and later the API).
+- One series per account, shared by website and Telegram (and later the API). Two accounts may not
+  use prefixes that could make the same number.
 - Use an atomic counter row (`bill_counters`) updated inside a transaction
   (`UPDATE ... SET next = next + 1 RETURNING`), so numbers never repeat or skip.
 - Make the prefix, digit count and "reset each financial year: yes/no" configurable in settings.
@@ -141,15 +157,15 @@ Enforce all lock rules in the server (billing core), not only in the UI.
 
 ## 9. Users, login, permissions
 
-- No public sign-up. First admin created with `npm run create-admin` (prompts for email + password).
+- No public sign-up. First admin created with `npm run create-admin` (prompts for name, username + password). Sign-in is username + password; users have no email.
 - Passwords: bcryptjs hash only. Never store or log plain passwords.
-- Session: signed JWT (jose) in cookie: `httpOnly`, `secure`, `sameSite=lax`, ~7 days.
+- Session: signed JWT (jose) in cookie: `httpOnly`, `secure`, `sameSite=lax`, 48 hours from sign-in.
   Store a `session_version` on the user; bump it to log the user out everywhere.
 - `middleware.ts` protects all pages and API routes except `/login` and the Telegram webhook.
-- Lockout: 5 failed attempts → locked 15 minutes. Generic error "Invalid email or password".
+- Lockout: 5 failed attempts → locked 15 minutes. Generic error "Invalid username or password".
 - `must_change_password` → forced password change after admin creates/resets a user.
 - Admin pages `/admin/users`: create, edit, reset password, disable, soft delete, restore.
-- Soft delete only (`deleted_at`, `deleted_by`). Email and telegram_user_id unique only among
+- Soft delete only (`deleted_at`, `deleted_by`). Username and telegram_user_id unique only among
   non-deleted users (partial unique index via raw SQL migration).
 - Last active admin cannot be deleted, disabled or demoted.
 - Roles: `admin` (everything) and `user` (per-user permissions).
@@ -203,20 +219,21 @@ before (JSON), after (JSON), ip, user_agent, created_at.
 
 ## 12. Database tables (Prisma)
 
-- `users` – name, email, password_hash, role, permissions[], is_active, must_change_password,
+- `users` – name, username, password_hash, role, permissions[], is_active, must_change_password,
   failed_attempts, locked_until, session_version, telegram_user_id, deleted_at, deleted_by, timestamps
-- `business_settings` – name, gstin, address, state, state_code, phone, email, bank fields,
-  logo_version, template_version, default terms, default notes, number format settings
+- `business_settings` – one row per account: account, name, gstin (Astitva only), address, state,
+  state_code, phone, email, bank fields, upi_qr_path, logo_path (optional), logo_version, template_version,
+  default terms, default notes, number format settings
 - `customers` – name, gstin, address, city, state, state_code, pincode, phone, email, deleted_at
 - `items` – name, description, hsn_sac, unit, rate_paise, gst_rate, deleted_at
-- `bills` – number, date, due_date, financial_year, status, payment_status, source, created_by,
+- `bills` – account, number, date, due_date, financial_year, status, payment_status, source, created_by,
   customer_id, place_of_supply, gst_type (intra/inter), reverse_charge, snapshot JSON (business + customer),
   subtotal, cgst, sgst, igst, round_off, grand_total (all paise), template_version, logo_version,
   cancelled_at, cancelled_by, cancel_reason, timestamps
 - `bill_items` – bill_id, name, description, hsn_sac, qty, unit, rate, discount_pct, taxable,
   gst_rate, cgst, sgst, igst, total
 - `payments` – bill_id, amount, date, mode, reference, recorded_by, reversed_at, reversed_by, reversal_reason
-- `bill_counters` – key (series / financial year), prefix, next_number
+- `bill_counters` – key (account, or account + financial year), prefix, next_number
 - `audit_log` – see section 10
 - (later) `api_keys` – name, key_hash, created_by, revoked_at, last_used_at
 

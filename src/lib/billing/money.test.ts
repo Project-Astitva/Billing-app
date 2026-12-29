@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PAISE, formatINR, parseScaled, rupeesToPaise } from "./money";
+import { MAX_PAISE, formatINR, paiseToRupeesInput, parseScaled, rupeesToPaise, scaledToDecimalString } from "./money";
 
 describe("formatINR", () => {
   it("uses Indian grouping", () => {
@@ -56,5 +56,25 @@ describe("parseScaled", () => {
 
   it("knows the DB limit", () => {
     expect(MAX_PAISE).toBe(2 ** 31 - 1);
+  });
+});
+
+describe("scaledToDecimalString", () => {
+  it("is the reverse of parseScaled", () => {
+    expect(scaledToDecimalString(1500, 3)).toBe("1.5");
+    expect(scaledToDecimalString(1800, 2)).toBe("18");
+    expect(scaledToDecimalString(5, 3)).toBe("0.005");
+    expect(scaledToDecimalString(0, 2)).toBe("0");
+    for (const text of ["0.25", "12.5", "999999999.999"]) {
+      expect(scaledToDecimalString(parseScaled(text, 3), 3)).toBe(text);
+    }
+  });
+});
+
+describe("paiseToRupeesInput", () => {
+  it("round-trips with rupeesToPaise", () => {
+    expect(paiseToRupeesInput(1_100_050)).toBe("11000.50");
+    expect(paiseToRupeesInput(5)).toBe("0.05");
+    expect(rupeesToPaise(paiseToRupeesInput(123_456_789))).toBe(123_456_789);
   });
 });

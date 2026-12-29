@@ -1,0 +1,13 @@
+{
+  // Used by the scripts that run with tsx (`npm run pdf:samples`, `npm run telegram:poll`):
+  // same as tsconfig.json, but tsx compiles JSX itself instead of leaving it to Next.js, and
+  // "server-only" resolves to an empty file (see scripts/server-only-shim.ts).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": ["./src/*"],
+      "server-only": ["./scripts/server-only-shim.ts"]
+    }
+  }
+}
