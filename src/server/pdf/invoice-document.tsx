@@ -15,17 +15,20 @@ import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/render
 import type { InvoiceData } from "./invoice-data";
 import { formatPhone } from "@/lib/input-rules";
 
-// The app's light palette (globals.css, html:root --pa-*). A PDF can't read CSS variables, so
-// the values are repeated here: change them together. Bills are printed on white paper, so the
-// light theme is used even when the app is in dark mode.
-const ACCENT = "#155EEF"; // --pa-accent (electric blue)
+// The bill's colours. Mostly the app's light palette (globals.css, html:root --pa-*), but the
+// accent is a calm slate-navy instead of the app's bright blue, which looked too loud on paper.
+// Bills are printed on white paper, so the light colours are used even when the app is in dark mode.
+const ACCENT = "#2C4A6E"; // slate-navy: top bar, title, table header, grand total
 const DARK = "#17191F"; // --pa-text / --pa-secondary
 const TEXT = "#3A404C"; // a step softer than --pa-text, for body copy
 const MUTED = "#596273"; // --pa-text-muted
 const LINE = "#E1E5EB"; // --pa-border
 const SOFT = "#F5F7FA"; // --pa-bg
-const ACCENT_SOFT = "#EBF1FE"; // --pa-accent-soft
+const ACCENT_SOFT = "#EDF1F6"; // a pale tint of ACCENT (GST breakdown header)
 const DANGER = "#DC2626"; // --destructive
+
+/** Printed above the signature line on every bill. */
+const SIGNATORY_NAME = "Meet Brahmbhatt";
 
 const s = StyleSheet.create({
   page: { fontFamily: "Inter", fontSize: 9, color: TEXT, paddingTop: 34, paddingBottom: 46, paddingHorizontal: 32 },
@@ -115,7 +118,8 @@ const s = StyleSheet.create({
   footerText: { fontSize: 8.5, color: TEXT, marginBottom: 8, lineHeight: 1.4 },
   signBox: { width: 200, alignItems: "flex-end" },
   signFor: { fontSize: 9, fontWeight: 700, color: DARK },
-  signSpace: { height: 38 },
+  signSpace: { height: 26 },
+  signName: { fontSize: 9, color: DARK, fontWeight: 600, marginBottom: 3 },
   signLine: { width: 170, borderTopWidth: 1, borderTopColor: MUTED, borderStyle: "dashed", marginBottom: 4 },
   signText: { fontSize: 8.5, color: TEXT, fontWeight: 600 },
 
@@ -458,6 +462,7 @@ export function InvoiceDocument({
           <View style={s.signBox}>
             <Text style={s.signFor}>For {b.name}</Text>
             <View style={s.signSpace} />
+            <Text style={s.signName}>{SIGNATORY_NAME}</Text>
             <View style={s.signLine} />
             <Text style={s.signText}>Authorized Signatory</Text>
           </View>
