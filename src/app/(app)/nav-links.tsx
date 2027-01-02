@@ -169,7 +169,7 @@ function SidebarContent({
         <div className="flex items-center gap-3 px-2 pb-2">
           <Initials
             name={user.name}
-            className="size-9 rounded-sm bg-primary text-primary-foreground"
+            className="size-9 rounded-full bg-primary text-primary-foreground"
           />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-ink">
