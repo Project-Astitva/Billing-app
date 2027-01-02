@@ -48,6 +48,17 @@ function assertAdmin(actor: Actor): void {
   if (actor.role !== "admin") throw new UserError("Only an admin can manage users");
 }
 
+/**
+ * An admin can't reset, disable or delete their OWN account from the Users page: each of these
+ * signs the account out everywhere, so they would lock themselves out (a reset shows the new
+ * temporary password only once, after the session is already gone). Own password: Change password.
+ */
+function assertNotSelf(actor: Actor, userId: string, what: string): void {
+  if (actor.id === userId) {
+    throw new UserError(`You can't ${what} your own account here. To change your password, use Change password in the menu.`);
+  }
+}
+
 function auditContext(actor: Actor, meta: RequestMeta): AuditContext {
   return { userId: actor.id, source: "web", ...meta };
 }
@@ -158,6 +169,7 @@ export async function updateUser(actor: Actor, userId: string, input: UserInput,
 /** New random temporary password (returned once), forced change at next login, unlocks, logs out everywhere. */
 export async function resetPassword(actor: Actor, userId: string, meta: RequestMeta) {
   assertAdmin(actor);
+  assertNotSelf(actor, userId, "reset the password of");
   const temporaryPassword = generateTemporaryPassword();
   const passwordHash = await hashPassword(temporaryPassword);
 
@@ -203,6 +215,7 @@ export async function setUserActive(actor: Actor, userId: string, active: boolea
   assertAdmin(actor);
   // Server actions can be called with any value (e.g. the text "false"), not only a true/false.
   if (typeof active !== "boolean") throw new UserError("Invalid request");
+  if (!active) assertNotSelf(actor, userId, "disable");
   await inTransaction(async (tx) => {
     const before = await loadLiveUser(tx, userId);
     if (before.isActive === active) return;
@@ -226,6 +239,7 @@ export async function setUserActive(actor: Actor, userId: string, active: boolea
 /** Soft delete: the row stays (bills and the log still point to it), the user can no longer log in. */
 export async function deleteUser(actor: Actor, userId: string, meta: RequestMeta) {
   assertAdmin(actor);
+  assertNotSelf(actor, userId, "delete");
   await inTransaction(async (tx) => {
     const before = await loadLiveUser(tx, userId);
     if (isActiveAdmin(before)) await assertAnotherActiveAdmin(tx, userId);

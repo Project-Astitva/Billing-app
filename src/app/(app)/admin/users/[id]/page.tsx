@@ -57,6 +57,7 @@ export default async function EditUserPage({ params }: { params: Promise<{ id: s
 
         <Card title="Account actions" className="h-fit">
             <UserActions
+              isSelf={user.id === actor.id}
               user={{
                 id: user.id,
                 name: user.name,

@@ -99,7 +99,7 @@ function SidebarContent({
     if (signOutConfirmed.current) return;
     event.preventDefault();
     const form = event.currentTarget;
-    const ok = await askToConfirm("You will need your username and password to sign in again.", {
+    const ok = await askToConfirm("Are you sure you want to logout?", {
       header: "Sign out?",
       acceptLabel: "Sign out",
       rejectLabel: "Cancel",
@@ -169,7 +169,7 @@ function SidebarContent({
         <div className="flex items-center gap-3 px-2 pb-2">
           <Initials
             name={user.name}
-            className="size-9 rounded-sm bg-primary text-primary-foreground"
+            className="size-9 rounded-full bg-primary text-primary-foreground"
           />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-ink">
