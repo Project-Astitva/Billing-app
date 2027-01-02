@@ -23,7 +23,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     id: user.id,
     name: (
       <div className={cn("flex items-center gap-3", user.deletedAt && "opacity-60")}>
-        <Initials name={user.name} className="rounded-full" />
+        <Initials name={user.name} className="rounded-sm" />
         <div className="grid">
           <Link
             href={`/admin/users/${user.id}`}

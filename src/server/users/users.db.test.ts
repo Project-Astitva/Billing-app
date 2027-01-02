@@ -65,6 +65,14 @@ describe.skipIf(!hasTestDatabase)("user service", () => {
     await expect(makeUser({ username: "a@b.in" })).rejects.toThrow();
   });
 
+  // Regression: the text "false" is truthy, so a hand-made call could enable a disabled user.
+  it("setUserActive refuses anything but a real true/false", async () => {
+    const { actor } = await newAdmin();
+    const target = await makeUser({ isActive: false });
+    await expect(setUserActive(actor, target.id, "false" as unknown as boolean, meta)).rejects.toThrow(/Invalid request/);
+    expect((await db.user.findUniqueOrThrow({ where: { id: target.id } })).isActive).toBe(false);
+  });
+
   it("never lets the last active admin be demoted, disabled or deleted", async () => {
     const { admin, actor } = await newAdmin();
     await makeOnlyActiveAdmin(admin.id);

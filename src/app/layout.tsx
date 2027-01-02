@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Geist_Mono, Inter } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { getTheme } from "@/server/theme";
 import "./globals.css";
 
-// Plus Jakarta Sans: modern, easy to read, and it has the ₹ sign and same-width digits for amounts.
-const sans = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+// Inter: the one typeface of the Swiss minimal theme. It has the ₹ sign and same-width digits for amounts.
+const sans = Inter({
+  variable: "--font-inter",
   subsets: ["latin", "latin-ext"],
   display: "swap",
 });

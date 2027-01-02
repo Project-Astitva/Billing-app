@@ -201,6 +201,8 @@ export async function unlockUser(actor: Actor, userId: string, meta: RequestMeta
 
 export async function setUserActive(actor: Actor, userId: string, active: boolean, meta: RequestMeta) {
   assertAdmin(actor);
+  // Server actions can be called with any value (e.g. the text "false"), not only a true/false.
+  if (typeof active !== "boolean") throw new UserError("Invalid request");
   await inTransaction(async (tx) => {
     const before = await loadLiveUser(tx, userId);
     if (before.isActive === active) return;

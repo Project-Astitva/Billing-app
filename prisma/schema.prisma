@@ -100,6 +100,7 @@ model User {
   billsIssued      Bill[]             @relation("BillIssuedBy")
   billsCancelled   Bill[]             @relation("BillCancelledBy")
   billsDeleted     Bill[]             @relation("BillDeletedBy")
+  billsEdited      Bill[]             @relation("BillEditedBy")
   paymentsRecorded Payment[]          @relation("PaymentRecordedBy")
   paymentsReversed Payment[]          @relation("PaymentReversedBy")
   customersDeleted Customer[]         @relation("CustomerDeletedBy")
@@ -261,6 +262,9 @@ model Bill {
   cancelledAt   DateTime? @map("cancelled_at")
   cancelledById String?   @map("cancelled_by")
   cancelReason  String?   @map("cancel_reason")
+  /// Last time an ISSUED bill was edited (drafts don't set this). The activity log keeps every edit.
+  editedAt      DateTime? @map("edited_at")
+  editedById    String?   @map("edited_by")
   /// Soft delete – drafts only.
   deletedAt     DateTime? @map("deleted_at")
   deletedById   String?   @map("deleted_by")
@@ -271,6 +275,7 @@ model Bill {
   issuedBy    User?      @relation("BillIssuedBy", fields: [issuedById], references: [id])
   cancelledBy User?      @relation("BillCancelledBy", fields: [cancelledById], references: [id])
   deletedBy   User?      @relation("BillDeletedBy", fields: [deletedById], references: [id])
+  editedBy    User?      @relation("BillEditedBy", fields: [editedById], references: [id])
   customer    Customer?  @relation(fields: [customerId], references: [id])
   items       BillItem[]
   payments    Payment[]

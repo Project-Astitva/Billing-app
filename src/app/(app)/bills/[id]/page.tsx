@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Ban, FilePlus2, History, IndianRupee, Send, Undo2 } from "lucide-react";
+import { Ban, FilePlus2, History, IndianRupee, Pencil, Send, Undo2 } from "lucide-react";
 import { AccountBadge } from "@/components/account-badge";
 import { BillStatusBadge } from "@/components/bill-status-badge";
 import { PageHeader } from "@/components/page-header";
@@ -64,6 +64,9 @@ export default async function BillPage({
           },
         ]
       : []),
+    ...(bill.editedAt
+      ? [{ icon: Pencil, label: "Last edited", at: bill.editedAt, by: bill.editedBy?.name }]
+      : []),
     ...bill.payments.flatMap((p) => [
       {
         icon: IndianRupee,
@@ -111,6 +114,9 @@ export default async function BillPage({
 
       {saved && isDraft && (
         <Notice severity="success">Draft saved. Check it, then issue it to give it a bill number.</Notice>
+      )}
+      {saved && !isDraft && (
+        <Notice severity="success">Changes saved. Download the PDF again to get the updated bill.</Notice>
       )}
       {bill.status === "cancelled" && (
         <Notice severity="error">
@@ -312,7 +318,7 @@ export default async function BillPage({
                     {i < history.length - 1 && (
                       <span aria-hidden className="absolute top-8 bottom-[-12px] left-[13px] w-px bg-border" />
                     )}
-                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground ring-4 ring-card">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-sm border bg-card text-muted-foreground">
                       <h.icon className="size-3.5" />
                     </span>
                     <div className="grid gap-0.5 text-sm">

@@ -4,16 +4,23 @@
  *
  * Changing the password bumps session_version, which logs the user out on every OTHER device.
  * The caller then gives this browser a fresh session cookie.
+ *
+ * Guessing the current password is limited: after 5 wrong tries within 15 minutes the user is
+ * signed out everywhere and has to sign in again, where the login limits apply.
  */
 import { db } from "@/lib/db";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import { writeAudit, type AuditContext } from "@/server/audit";
-import { UserError } from "@/server/errors";
+import { SessionEndedError, UserError } from "@/server/errors";
+
+export const MAX_WRONG_CURRENT_PASSWORD = 5;
+const WRONG_CURRENT_WINDOW_MINUTES = 15;
 
 export async function changeOwnPassword(
   userId: string,
   input: { currentPassword: string; newPassword: string; confirmPassword: string },
   meta: { ip?: string | null; userAgent?: string | null },
+  now: Date = new Date(),
 ): Promise<{ id: string; sessionVersion: number; mustChangePassword: boolean }> {
   const ctx: AuditContext = { userId, source: "web", ...meta };
   const user = await db.user.findFirst({ where: { id: userId, deletedAt: null, isActive: true } });
@@ -26,6 +33,25 @@ export async function changeOwnPassword(
       entityId: userId,
       after: { reason: "wrong_current_password" },
     });
+    const wrongTries = await db.auditLog.count({
+      where: {
+        action: "auth.password_change_failed",
+        entityId: userId,
+        createdAt: { gte: new Date(now.getTime() - WRONG_CURRENT_WINDOW_MINUTES * 60_000) },
+      },
+    });
+    if (wrongTries >= MAX_WRONG_CURRENT_PASSWORD) {
+      await db.$transaction(async (tx) => {
+        await tx.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 } } });
+        await writeAudit(tx, ctx, {
+          action: "auth.password_change_lockout",
+          entityType: "user",
+          entityId: userId,
+          after: { wrongTries },
+        });
+      });
+      throw new SessionEndedError("Too many wrong passwords. You have been signed out – please sign in again.");
+    }
     throw new UserError("Current password is incorrect");
   }
 

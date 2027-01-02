@@ -10,7 +10,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  Look: PrimeReact's Lara theme, recoloured in the Project Astitva palette (see the --pa-* lines below).
+  Look: PrimeReact's Lara theme, redrawn in the Swiss minimal tokens (see the --pa-* lines below).
   Our own boxes and the PrimeReact components read the same variables, so everything matches and
   switches together with the dark-mode toggle.
 */
@@ -18,9 +18,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-heading: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
@@ -42,11 +42,14 @@
   --color-panel: var(--panel);
   --shadow-card: var(--shadow-card-value);
   --shadow-raised: var(--shadow-raised-value);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  /* Sharp corners: nothing is rounder than --pa-radius (4px), whatever rounded-* class is used. */
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+  --radius-md: 3px;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
 }
 
 @theme {
@@ -65,72 +68,62 @@
 }
 
 /*
-  ---- Project Astitva palette: the only place the app's colours are set. ----
-  60-30-10: background (60%), secondary for text, navigation and dark sections (30%), electric blue
-  for buttons, links and accents (10%), matching the logo. public/themes/*.css use these variables
-  too (scripts/copy-prime-themes.mjs puts them there), so PrimeReact follows any change made here.
+  ---- Theme tokens: the only place the app's colours, corners and shadows are set. ----
+  Swiss minimal, monochrome. Light: white, light grey #E4E4E4, graphite #343434, charcoal #202020.
+  Dark: background #191919, surfaces #272727, borders #414141, text #F5F5F5.
+  No blue or purple anywhere: buttons, links and selections are charcoal (light) or near-white (dark).
+  Colour is kept only for status (paid / partly paid / unpaid, errors, warnings): --destructive
+  below and PrimeReact's success / warning / danger severities.
+  public/themes/*.css use these variables too (scripts/copy-prime-themes.mjs puts them there), so
+  PrimeReact follows any change made here. After changing that script: npm run themes.
+
+  Two greys are darker than the four base colours because they must stay readable (WCAG AA):
+  --pa-text-muted (small grey text, 4.5:1 or more) and --pa-input-border / --pa-accent-ring
+  (field outlines and focus rings, 3:1 or more).
 */
 html:root {
-  --pa-bg: #f5f7fa; /* 60%: page background */
-  --pa-secondary: #17191f; /* 30%: navigation and dark sections */
-  --pa-surface: #ffffff; /* cards, menus, dialogs */
-  --pa-text: #17191f;
-  --pa-text-muted: #596273;
-  --pa-border: #e1e5eb;
-  --pa-input-border: #cdd4de; /* a step stronger than --pa-border, so empty fields are easy to see */
-  --pa-hover: #eef1f5;
-  --pa-accent: #155eef; /* 10%: buttons, links, accents */
-  --pa-accent-hover: #1250d4;
-  --pa-accent-active: #0f44b8;
-  --pa-accent-text: #155eef; /* blue text on a light-blue background */
-  --pa-accent-soft: #ebf1fe; /* selected rows, active menu item */
-  --pa-accent-ring: #b9cffb; /* focus ring */
-  --pa-on-accent: #ffffff; /* text on a blue button */
+  --pa-bg: #ffffff; /* page */
+  --pa-surface: #ffffff; /* cards, menus, dialogs: set apart by thin borders, not shadows */
+  --pa-text: #202020; /* charcoal */
+  --pa-text-muted: #5c5c5c;
+  --pa-border: #e4e4e4; /* light grey: every divider and card edge */
+  --pa-input-border: #8f8f8f;
+  --pa-hover: #f4f4f4;
+  --pa-accent: #202020; /* primary buttons, links, checked boxes */
+  --pa-accent-hover: #343434; /* graphite */
+  --pa-accent-active: #4a4a4a;
+  --pa-accent-text: #202020;
+  --pa-accent-soft: #ededed; /* selected rows, active menu item */
+  --pa-accent-ring: #8f8f8f; /* focus ring */
+  --pa-on-accent: #ffffff; /* text on a primary button */
+  --pa-panel: #202020; /* the one solid block: sign-in panel, "Issued this month" */
+  --pa-radius: 4px; /* the largest corner anywhere */
+  --pa-shadow-overlay: 0 0 0 1px var(--pa-border), 0 6px 16px -8px rgb(0 0 0 / 0.12); /* menus, dialogs */
 }
 
 html:root.dark {
-  --pa-bg: #0b0f19;
-  --pa-secondary: #171e2b;
-  --pa-surface: #171e2b;
-  --pa-text: #f8fafc;
-  --pa-text-muted: #94a3b8;
-  --pa-border: #273449;
-  --pa-input-border: #273449;
-  --pa-hover: #202a3b;
-  --pa-accent: #3b82f6;
-  --pa-accent-hover: #60a5fa;
-  --pa-accent-active: #93c5fd;
-  --pa-accent-text: #60a5fa;
-  --pa-accent-soft: color-mix(in srgb, #3b82f6 16%, transparent);
-  --pa-accent-ring: color-mix(in srgb, #3b82f6 35%, transparent);
-  --pa-on-accent: #ffffff;
+  --pa-bg: #191919;
+  --pa-surface: #272727;
+  --pa-text: #f5f5f5;
+  --pa-text-muted: #a8a8a8;
+  --pa-border: #414141;
+  --pa-input-border: #737373;
+  --pa-hover: #313131;
+  --pa-accent: #f5f5f5;
+  --pa-accent-hover: #e4e4e4;
+  --pa-accent-active: #cfcfcf;
+  --pa-accent-text: #f5f5f5;
+  --pa-accent-soft: #363636;
+  --pa-accent-ring: #8f8f8f;
+  --pa-on-accent: #191919;
+  --pa-panel: #272727;
+  --pa-shadow-overlay: 0 0 0 1px var(--pa-border), 0 6px 16px -8px rgb(0 0 0 / 0.5);
 }
 
-/*
-  The navigation is a dark section in both modes (the 30% colour). In light mode it gets dark-mode
-  text and lines; in dark mode the normal dark values already fit.
-*/
-html:root:not(.dark) .nav-surface {
-  color-scheme: dark;
-  --pa-surface: var(--pa-secondary);
-  --pa-text: #f8fafc;
-  --pa-text-muted: #a3adbd;
-  --pa-border: rgb(255 255 255 / 0.09);
-  --pa-input-border: #3a404c;
-  --pa-hover: rgb(255 255 255 / 0.07);
-  --pa-accent-text: #93c5fd;
-  --pa-accent-soft: color-mix(in srgb, #3b82f6 24%, transparent);
-  --destructive: #f87171;
-}
-
-/*
-  Our names for the palette (bg-card, text-ink, border and so on). Repeated on .nav-surface so the
-  navigation's own palette values above take effect there.
-*/
-html:root,
-.nav-surface {
-  /* html:root wins over the theme's own :root, so our font is used everywhere, PrimeReact included. */
-  --font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+/* Our names for the tokens (bg-card, text-ink, border and so on), used by the Tailwind classes. */
+html:root {
+  /* html:root wins over the theme's own :root, so Inter is used everywhere, PrimeReact included. */
+  --font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   font-family: var(--font-family);
 
   --background: var(--pa-bg);
@@ -147,29 +140,27 @@ html:root,
   --destructive: #dc2626;
   --border: var(--pa-border);
   --input: var(--pa-input-border);
-  --ring: var(--pa-accent);
-  --sidebar: var(--pa-secondary);
+  --ring: var(--pa-accent-ring);
+  --sidebar: var(--pa-surface);
   --sidebar-foreground: var(--pa-text);
   --sidebar-accent: var(--pa-accent-soft);
   --sidebar-accent-foreground: var(--pa-accent-text);
   --sidebar-border: var(--pa-border);
-  /* Dark brand surface: home "Issued this month" card, sign-in panel. */
-  --panel: var(--pa-secondary);
-  --radius: 0.375rem;
-  --shadow-card-value: 0 1px 2px 0 rgb(23 25 31 / 0.04), 0 1px 3px 0 rgb(23 25 31 / 0.06);
-  --shadow-raised-value: 0 4px 12px -2px rgb(23 25 31 / 0.12), 0 2px 4px -2px rgb(23 25 31 / 0.06);
+  --panel: var(--pa-panel);
+  --radius: var(--pa-radius);
+  /* Cards are flat (a thin border is enough); only things that float over the page get a shadow. */
+  --shadow-card-value: none;
+  --shadow-raised-value: 0 -1px 0 0 var(--pa-border), 0 4px 12px -6px rgb(0 0 0 / 0.1);
 }
 
-html:root.dark,
-html:root.dark .nav-surface {
+html:root.dark {
   --destructive: #f87171;
-  --shadow-card-value: 0 1px 2px 0 rgb(0 0 0 / 0.35);
-  --shadow-raised-value: 0 8px 24px -4px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+  --shadow-raised-value: 0 4px 12px -6px rgb(0 0 0 / 0.6);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
@@ -211,10 +202,103 @@ html:root.dark .nav-surface {
   .p-button {
     gap: 0.5rem;
   }
+  /* Tags are small labels with square corners, even the "rounded" ones. */
+  .p-tag,
+  .p-tag.p-tag-rounded {
+    border-radius: 2px;
+  }
   /* Lara 10 has no grey tag; this one is used for Draft, User, Deleted and similar quiet labels. */
   .p-tag.p-tag-secondary {
     background: var(--muted);
     color: var(--muted-foreground);
+  }
+}
+
+/*
+  Button sizes. The theme's buttons are 48px tall (0.75rem padding, 1rem text), which looked too big.
+  The components layer comes after the theme's layer, so these win; Tailwind classes on a single
+  button (utilities layer) can still change it. About 36px normal, 30px small, 42px large.
+*/
+@layer components {
+  .p-button {
+    padding: 0.5rem 0.875rem;
+    font-size: 0.875rem;
+  }
+  .p-button.p-button-sm {
+    padding: 0.375rem 0.625rem;
+    font-size: 0.8125rem;
+  }
+  .p-button.p-button-lg {
+    padding: 0.625rem 1.125rem;
+    font-size: 0.9375rem;
+  }
+  .p-button.p-button-icon-only {
+    width: 2.25rem;
+    padding: 0.5rem 0;
+  }
+  .p-button.p-button-sm.p-button-icon-only {
+    width: 1.875rem;
+    padding: 0.375rem 0;
+  }
+  .p-button.p-button-sm svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  /* Fields line up with buttons: about 36px high, 14px text (the theme's were 50px, 16px). */
+  .p-inputtext {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+  }
+  .p-inputtext.p-inputtext-sm {
+    padding: 0.375rem 0.625rem;
+    font-size: 0.8125rem;
+  }
+  .p-dropdown .p-dropdown-trigger {
+    width: 2.5rem;
+  }
+  /* Room for the search icon inside the field (the rule above would otherwise remove it). */
+  .p-icon-field-left > .p-inputtext {
+    padding-left: 2.25rem;
+  }
+  .p-icon-field-right > .p-inputtext {
+    padding-right: 2.25rem;
+  }
+
+  /* Cards: flat, set apart by a thin border; titles are quiet section labels, not headlines. */
+  .p-card {
+    box-shadow: none;
+    border: 1px solid var(--pa-border);
+  }
+  .p-card .p-card-title {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  /* The date picker's calendar button: a quiet outlined square next to the field, not a solid block. */
+  .p-calendar .p-datepicker-trigger {
+    background: var(--pa-surface);
+    color: var(--pa-text-muted);
+    border-color: var(--pa-input-border);
+    border-left-width: 0;
+  }
+  .p-calendar .p-datepicker-trigger:not(:disabled):hover {
+    background: var(--pa-hover);
+    color: var(--pa-text);
+    border-color: var(--pa-input-border);
+  }
+
+  /* Tables: small, quiet column labels and slightly tighter rows, on a 4px grid. */
+  .p-datatable .p-datatable-thead > tr > th {
+    padding: 0.625rem 1rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--pa-text-muted);
+  }
+  .p-datatable .p-datatable-tbody > tr > td {
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
   }
 }
 

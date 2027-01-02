@@ -11,6 +11,8 @@ export function billAuditView(bill: BillWithItems) {
     date: bill.date,
     dueDate: bill.dueDate,
     customerId: bill.customerId,
+    /** The customer's details as printed (issued bills only; null on drafts). */
+    customer: bill.customerSnapshot,
     placeOfSupplyCode: bill.placeOfSupplyCode,
     gstType: bill.gstType,
     reverseCharge: bill.reverseCharge,
@@ -29,6 +31,8 @@ export function billAuditView(bill: BillWithItems) {
       gstRate: l.gstRate,
       total: l.total,
     })),
+    terms: bill.terms,
+    notes: bill.notes,
     cancelReason: bill.cancelReason,
     deletedAt: bill.deletedAt,
   };

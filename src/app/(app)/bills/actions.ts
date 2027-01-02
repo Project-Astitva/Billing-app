@@ -12,6 +12,7 @@ import {
   cancelBill,
   createDraft,
   deleteDraft,
+  editIssuedBill,
   issueBill,
   recordPayment,
   reversePayment,
@@ -35,6 +36,22 @@ export async function saveDraftAction(billId: string | null, _prev: FormState, v
     return { status: "success" };
   });
   if (result.status === "success") redirect(`/bills/${id}?saved=1`);
+  return { ...result, fieldErrors: result.fieldErrors && formFieldErrors(result.fieldErrors) };
+}
+
+/** Save changes to an already issued bill. On success, back to the bill's page. */
+export async function saveIssuedBillAction(billId: string, _prev: FormState, values: BillFormValues): Promise<FormState> {
+  const ctx = await webContext(await requireUser());
+  const { input, fieldErrors } = draftInputFromForm(values);
+  if (Object.keys(fieldErrors).length > 0) {
+    return { status: "error", message: Object.values(fieldErrors)[0], fieldErrors };
+  }
+
+  const result = await runAction(async () => {
+    await editIssuedBill(ctx, billId, input);
+    return { status: "success" };
+  });
+  if (result.status === "success") redirect(`/bills/${billId}?saved=1`);
   return { ...result, fieldErrors: result.fieldErrors && formFieldErrors(result.fieldErrors) };
 }
 

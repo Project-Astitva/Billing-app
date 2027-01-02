@@ -11,6 +11,14 @@ export class UserError extends Error {
   }
 }
 
+/** The user's session was ended on purpose (e.g. too many wrong passwords); send them to sign in. */
+export class SessionEndedError extends UserError {
+  constructor(message: string) {
+    super(message);
+    this.name = "SessionEndedError";
+  }
+}
+
 /**
  * Bad input, with one message per field, e.g. { "lines.1.hsnSac": "HSN/SAC must be 4, 6 or 8 digits" }.
  * The message itself is the first problem, so a Telegram reply can show just that.

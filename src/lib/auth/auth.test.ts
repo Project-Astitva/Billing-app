@@ -105,4 +105,19 @@ describe("safeRedirectPath", () => {
     expect(safeRedirectPath("")).toBe("/");
     expect(safeRedirectPath("/login")).toBe("/");
   });
+
+  // Regression: browsers drop tabs/newlines from addresses, so these used to become "//evil.com".
+  it("refuses control characters and backslashes that browsers would turn into another site", () => {
+    for (const trick of ["/\t/evil.com", "/\n/evil.com", "/\r/evil.com", "/\u0000/evil.com", "/\\/evil.com", "/bills\\..\\..\\evil"]) {
+      expect(safeRedirectPath(trick)).toBe("/");
+    }
+  });
+
+  it("keeps the query and fragment, refuses login pages in any spelling and very long values", () => {
+    expect(safeRedirectPath("/bills?view=draft#top")).toBe("/bills?view=draft#top");
+    expect(safeRedirectPath("/./login")).toBe("/");
+    expect(safeRedirectPath("/bills/../change-password")).toBe("/");
+    expect(safeRedirectPath("javascript:alert(1)")).toBe("/");
+    expect(safeRedirectPath(`/${"a".repeat(2001)}`)).toBe("/");
+  });
 });

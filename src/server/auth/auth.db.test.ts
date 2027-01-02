@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/password";
 import { hasTestDatabase, lastAudit, makeUser, uniqueUsername } from "../../../test/db-helpers";
-import { changeOwnPassword } from "./change-password";
-import { LOCKOUT_MINUTES, MAX_FAILED_ATTEMPTS, attemptLogin } from "./login";
+import { MAX_WRONG_CURRENT_PASSWORD, changeOwnPassword } from "./change-password";
+import { LOCKOUT_MINUTES, MAX_FAILED_ATTEMPTS, MAX_FAILED_PER_IP, attemptLogin } from "./login";
+import { SessionEndedError } from "@/server/errors";
 
-const meta = { ip: "127.0.0.1", userAgent: "vitest" };
+// A fresh IP address per run, so failed sign-ins from earlier runs never count towards the per-IP limit.
+const randomIp = () => `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join(".")}`;
+const meta = { ip: randomIp(), userAgent: "vitest" };
 
 describe.skipIf(!hasTestDatabase)("attemptLogin", () => {
   it("logs in with the right password (username is case-insensitive) and logs it", async () => {
@@ -16,7 +19,7 @@ describe.skipIf(!hasTestDatabase)("attemptLogin", () => {
       user: { id: user.id, sessionVersion: user.sessionVersion, mustChangePassword: false },
     });
     const audit = await lastAudit(user.id, "auth.login_success");
-    expect(audit).toMatchObject({ userId: user.id, source: "web", ip: "127.0.0.1", userAgent: "vitest" });
+    expect(audit).toMatchObject({ userId: user.id, source: "web", ip: meta.ip, userAgent: "vitest" });
   });
 
   it("fails for an unknown username without revealing it, but logs the reason", async () => {
@@ -61,6 +64,21 @@ describe.skipIf(!hasTestDatabase)("attemptLogin", () => {
     const deleted = await makeUser({ deletedAt: new Date() });
     expect((await attemptLogin({ username: deleted.username, password: "correct-password-1" }, meta)).ok).toBe(false);
   });
+
+  // Regression: one address trying many usernames was never slowed down (password spraying).
+  it(`refuses an IP address after ${MAX_FAILED_PER_IP} failed sign-ins, even with the right password`, async () => {
+    const sprayer = { ip: randomIp(), userAgent: "vitest" };
+    for (let i = 0; i < MAX_FAILED_PER_IP; i++) {
+      await attemptLogin({ username: uniqueUsername("spray"), password: "Password123" }, sprayer);
+    }
+    const victim = await makeUser();
+    expect((await attemptLogin({ username: victim.username, password: "correct-password-1" }, sprayer)).ok).toBe(false);
+    const audit = await db.auditLog.findFirst({ where: { action: "auth.login_failed", ip: sprayer.ip }, orderBy: { id: "desc" } });
+    expect(audit?.after).toMatchObject({ reason: "too_many_from_ip" });
+    // The victim's own counter is untouched, and other addresses can still sign in.
+    expect((await db.user.findUniqueOrThrow({ where: { id: victim.id } })).failedAttempts).toBe(0);
+    expect((await attemptLogin({ username: victim.username, password: "correct-password-1" }, { ip: randomIp(), userAgent: "vitest" })).ok).toBe(true);
+  }, 60_000); // 20+ deliberately slow password checks
 });
 
 describe.skipIf(!hasTestDatabase)("changeOwnPassword", () => {
@@ -88,6 +106,25 @@ describe.skipIf(!hasTestDatabase)("changeOwnPassword", () => {
     await expect(
       changeOwnPassword(user.id, { ...input, newPassword: "correct-password-1", confirmPassword: "correct-password-1" }, meta),
     ).rejects.toThrow(/different/);
+  });
+});
+
+describe.skipIf(!hasTestDatabase)("changeOwnPassword limits guessing", () => {
+  // Regression: a stolen session could guess the current password without any limit.
+  it(`signs the user out everywhere after ${MAX_WRONG_CURRENT_PASSWORD} wrong current passwords`, async () => {
+    const user = await makeUser();
+    const wrong = { currentPassword: "guess", newPassword: "brand-new-password", confirmPassword: "brand-new-password" };
+    for (let i = 1; i < MAX_WRONG_CURRENT_PASSWORD; i++) {
+      await expect(changeOwnPassword(user.id, wrong, meta)).rejects.toThrow(/incorrect/);
+    }
+    const attempt = changeOwnPassword(user.id, wrong, meta);
+    await expect(attempt).rejects.toBeInstanceOf(SessionEndedError);
+    await expect(attempt).rejects.toThrow(/signed out/);
+
+    const row = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(row.sessionVersion).toBe(user.sessionVersion + 1);
+    expect(await verifyPassword("correct-password-1", row.passwordHash)).toBe(true); // unchanged
+    expect(await lastAudit(user.id, "auth.password_change_lockout")).not.toBeNull();
   });
 });
 

@@ -77,8 +77,11 @@ export async function loadAllSettings(tx: Prisma.TransactionClient): Promise<Bus
   return rows.map((r) => withSharedHeader(r, header));
 }
 
-/** Check the customer and items exist, fill in defaults, and work out GST type. */
-async function resolveDraft(tx: Prisma.TransactionClient, input: DraftInput, settings: BusinessSettings, now: Date) {
+/**
+ * Check the customer and items exist, fill in defaults, and work out GST type and totals.
+ * Shared by drafts and by editing an issued bill (edit-issued.ts).
+ */
+export async function resolveDraft(tx: Prisma.TransactionClient, input: DraftInput, settings: BusinessSettings, now: Date) {
   let customerStateCode: string | null = null;
   if (input.customerId) {
     const customer = await tx.customer.findFirst({ where: { id: input.customerId, deletedAt: null } });
@@ -132,7 +135,7 @@ async function resolveDraft(tx: Prisma.TransactionClient, input: DraftInput, set
 function assertEditableDraft(bill: BillWithItems): void {
   if (bill.deletedAt) throw new UserError("This draft was deleted");
   if (bill.status !== "draft") {
-    throw new UserError(`Bill ${bill.number} is ${bill.status} and can't be edited. Use a credit/debit note instead.`);
+    throw new UserError(`Bill ${bill.number} is ${bill.status}, so it can't be edited as a draft.`);
   }
 }
 

@@ -61,9 +61,23 @@ export async function verifySessionToken(token: string | undefined): Promise<Ses
 /**
  * Only allow redirects to our own pages after login ("/bills?x=1"), never to another site
  * ("https://evil.com", "//evil.com", "/\\evil.com").
+ *
+ * Browsers silently drop tabs and line breaks from addresses and treat "\" like "/", so
+ * "/<tab>/evil.com" would become "//evil.com". Any control character or backslash is refused, and
+ * the result must still point at our own site when read the way a browser reads it.
  */
 export function safeRedirectPath(next: string | null | undefined, fallback = "/"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
-  if (next.startsWith("/login") || next.startsWith("/change-password")) return fallback;
-  return next;
+  if (!next || next.length > 2000 || !next.startsWith("/")) return fallback;
+  if (/[\u0000-\u001f\u007f\\]/.test(next) || next.startsWith("//")) return fallback;
+
+  const base = "http://same-site.invalid";
+  let url: URL;
+  try {
+    url = new URL(next, base);
+  } catch {
+    return fallback;
+  }
+  if (url.origin !== base) return fallback;
+  if (url.pathname.startsWith("/login") || url.pathname.startsWith("/change-password")) return fallback;
+  return url.pathname + url.search + url.hash;
 }

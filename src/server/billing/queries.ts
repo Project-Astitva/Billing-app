@@ -18,6 +18,7 @@ export async function getBill(ctx: BillingContext, billId: string) {
       createdBy: { select: { name: true } },
       issuedBy: { select: { name: true } },
       cancelledBy: { select: { name: true } },
+      editedBy: { select: { name: true } },
       payments: {
         orderBy: [{ date: "asc" }, { createdAt: "asc" }],
         include: { recordedBy: { select: { name: true } }, reversedBy: { select: { name: true } } },

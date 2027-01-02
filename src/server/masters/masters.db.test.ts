@@ -5,7 +5,7 @@ import { ValidationError } from "@/server/errors";
 import { hasTestDatabase, lastAudit, makeUser, resetSettings } from "../../../test/db-helpers";
 import type { BillingContext } from "@/server/billing/context";
 import { createCustomer, listCustomers, setCustomerDeleted, updateCustomer } from "./customers";
-import { createItem, listItems, updateItem } from "./items";
+import { createItem, listItems, setItemDeleted, updateItem } from "./items";
 import { getSettings, nextBillNumberPreview, updateSettings } from "@/server/settings/service";
 import { gstinCheckChar } from "@/lib/billing/gstin";
 import type { BillingAccount } from "@/lib/billing/accounts";
@@ -55,6 +55,15 @@ describe.skipIf(!hasTestDatabase)("customers", () => {
     await expect(updateCustomer(manager, c.id, customer)).rejects.toThrow(/deleted/);
     await setCustomerDeleted(manager, c.id, false);
     expect(await lastAudit(c.id, "customer.restore")).not.toBeNull();
+  });
+
+  // Regression: a hand-made server action call could send "false" (text), which counts as true.
+  it("refuses anything but a real true/false for delete/restore", async () => {
+    const manager = await actorWith(["masters.manage"]);
+    const c = await createCustomer(manager, { ...customer, name: `Keep Me ${Date.now()}` });
+    await expect(setCustomerDeleted(manager, c.id, "false" as unknown as boolean)).rejects.toThrow(/Invalid request/);
+    await expect(setItemDeleted(manager, c.id, 1 as unknown as boolean)).rejects.toThrow(/Invalid request/);
+    expect((await db.customer.findUniqueOrThrow({ where: { id: c.id } })).deletedAt).toBeNull();
   });
 });
 
