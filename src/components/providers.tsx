@@ -8,8 +8,9 @@ import { ConfirmDialog } from "primereact/confirmdialog";
  * "Are you sure?" box that confirmDialog() calls open (see src/components/confirm.ts).
  */
 export function Providers({ children }: { children: React.ReactNode }) {
+  // No ripple: the Swiss minimal theme has no decorative effects.
   return (
-    <PrimeReactProvider value={{ ripple: true }}>
+    <PrimeReactProvider value={{ ripple: false }}>
       {children}
       <ConfirmDialog />
     </PrimeReactProvider>

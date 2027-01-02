@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   History,
   KeyRound,
@@ -18,6 +18,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { askToConfirm } from "@/components/confirm";
 import { Initials } from "@/components/initials";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { Button } from "primereact/button";
@@ -61,18 +62,18 @@ function Brand() {
   return (
     <Link
       href="/"
-      className="flex items-center gap-3 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+      className="flex items-center gap-3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {/* The logo file has a white background, so on the dark navigation it sits on a small white card. */}
+      {/* The logo file has a white background; in dark mode it sits on a small white card. */}
       <Image
         src="/logo.png"
         alt="Project Astitva"
         width={96}
         height={37}
         priority
-        className="box-content h-auto w-24 rounded-md bg-white px-1.5 py-1"
+        className="box-content h-auto w-24 rounded-sm bg-white px-1.5 py-1"
       />
-      <span className="rounded-md bg-accent px-1.5 py-0.5 text-[0.6875rem] font-bold text-accent-foreground">
+      <span className="rounded-sm border px-1.5 py-0.5 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">
         Billing
       </span>
     </Link>
@@ -91,6 +92,23 @@ function SidebarContent({
   const pathname = usePathname();
   const main = links.filter((l) => !l.group);
   const admin = links.filter((l) => l.group === "Admin");
+
+  // Sign out asks first. After Yes the form is sent again, and this time it goes through.
+  const signOutConfirmed = useRef(false);
+  async function confirmSignOut(event: FormEvent<HTMLFormElement>) {
+    if (signOutConfirmed.current) return;
+    event.preventDefault();
+    const form = event.currentTarget;
+    const ok = await askToConfirm("You will need your username and password to sign in again.", {
+      header: "Sign out?",
+      acceptLabel: "Sign out",
+      rejectLabel: "Cancel",
+      danger: true,
+    });
+    if (!ok) return;
+    signOutConfirmed.current = true;
+    form.requestSubmit();
+  }
 
   const renderLink = (link: NavLink) => {
     const Icon = ICONS[link.icon];
@@ -151,7 +169,7 @@ function SidebarContent({
         <div className="flex items-center gap-3 px-2 pb-2">
           <Initials
             name={user.name}
-            className="size-9 rounded-full bg-primary text-primary-foreground"
+            className="size-9 rounded-sm bg-primary text-primary-foreground"
           />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-ink">
@@ -174,7 +192,7 @@ function SidebarContent({
           />
           Change password
         </Link>
-        <form action={logout}>
+        <form action={logout} onSubmit={confirmSignOut}>
           <button
             type="submit"
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-red-500/10 hover:text-destructive"
@@ -194,7 +212,7 @@ function SidebarContent({
 /** Fixed sidebar on large screens. */
 export function AppSidebar(props: ShellProps) {
   return (
-    <aside className="nav-surface sticky top-0 hidden h-dvh border-r bg-sidebar lg:block">
+    <aside className="sticky top-0 hidden h-dvh border-r bg-sidebar lg:block">
       <SidebarContent {...props} />
     </aside>
   );
@@ -210,7 +228,7 @@ export function MobileTopBar(props: ShellProps) {
 
   return (
     <>
-      <div className="sticky top-0 z-30 flex h-16 items-center justify-between nav-surface border-b bg-sidebar/95 px-4 backdrop-blur-md lg:hidden">
+      <div className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-sidebar px-4 lg:hidden">
         <Brand />
         <Button
           icon={<Menu />}
@@ -229,7 +247,7 @@ export function MobileTopBar(props: ShellProps) {
         showCloseIcon
         ariaCloseLabel="Close menu"
         aria-label="Menu"
-        className="nav-surface w-[280px] max-w-[85vw] bg-sidebar lg:hidden"
+        className="w-[280px] max-w-[85vw] bg-sidebar lg:hidden"
         pt={{ header: { className: "absolute top-3 right-2 z-10 p-0" }, content: { className: "p-0" } }}
       >
         <SidebarContent {...props} onNavigate={() => setOpen(false)} />

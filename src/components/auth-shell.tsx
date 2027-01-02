@@ -19,19 +19,12 @@ export function AuthShell({
 }) {
   return (
     <main className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <section className="relative hidden overflow-hidden bg-panel p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div
-          aria-hidden
-          className="absolute -top-40 -left-32 size-[520px] rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--pa-accent)_45%,transparent),transparent_68%)]"
-        />
-        <div
-          aria-hidden
-          className="absolute -right-24 -bottom-48 size-[460px] rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--pa-accent)_30%,transparent),transparent_70%)]"
-        />
-        <p className="relative text-sm font-semibold text-white/70">
+      {/* One flat charcoal block: no gradients or glows. */}
+      <section className="hidden border-r border-white/10 bg-panel p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <p className="text-sm font-semibold text-white/70">
           Project Astitva
         </p>
-        <div className="relative grid max-w-md gap-8">
+        <div className="grid max-w-md gap-8">
           <h1 className="text-4xl leading-[1.1] font-bold tracking-tight">
             GST billing, done right every time.
           </h1>
@@ -41,7 +34,7 @@ export function AuthShell({
                 key={text}
                 className="flex items-center gap-3 text-[0.95rem] text-white/80"
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-sm border border-white/20">
                   <Icon className="size-[18px] text-white" />
                 </span>
                 {text}
@@ -49,7 +42,7 @@ export function AuthShell({
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-white/50">Bharuch, Gujarat</p>
+        <p className="text-xs text-white/60">Bharuch, Gujarat</p>
       </section>
 
       <section className="flex items-center justify-center bg-card px-5 py-12 sm:px-10">

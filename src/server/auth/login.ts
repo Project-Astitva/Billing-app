@@ -4,6 +4,9 @@
  * - Every outcome gets the same answer for the person logging in: "Invalid username or password".
  *   Only the activity log records the real reason (unknown username, wrong password, locked, disabled).
  * - 5 wrong passwords in a row → account locked for 15 minutes.
+ * - 20 failed sign-ins from one IP address within 15 minutes (any usernames) → that address is
+ *   refused for a while without even checking the password. This stops someone trying one common
+ *   password against many usernames, which the per-account lock above doesn't catch.
  * - This file doesn't touch cookies; the login page's server action does that on success.
  */
 import { db } from "@/lib/db";
@@ -13,6 +16,19 @@ import { writeAudit, type AuditContext } from "@/server/audit";
 
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCKOUT_MINUTES = 15;
+export const MAX_FAILED_PER_IP = 20;
+export const IP_WINDOW_MINUTES = 15;
+
+/** Failed sign-ins from this IP address in the last IP_WINDOW_MINUTES (from the activity log). */
+async function recentFailuresFromIp(ip: string, now: Date): Promise<number> {
+  return db.auditLog.count({
+    where: {
+      action: "auth.login_failed",
+      ip,
+      createdAt: { gte: new Date(now.getTime() - IP_WINDOW_MINUTES * 60_000) },
+    },
+  });
+}
 
 export type LoginResult =
   | { ok: true; user: { id: string; sessionVersion: number; mustChangePassword: boolean } }
@@ -30,6 +46,12 @@ export async function attemptLogin(
 ): Promise<LoginResult> {
   const username = normalizeUsername(input.username);
   const ctx = (userId: string | null): AuditContext => ({ userId, source: "web", ...meta });
+
+  if (meta.ip && (await recentFailuresFromIp(meta.ip, now)) >= MAX_FAILED_PER_IP) {
+    await verifyAgainstDummy(input.password); // same delay as a real check
+    await writeAudit(db, ctx(null), { action: "auth.login_failed", after: { username, reason: "too_many_from_ip" } });
+    return { ok: false };
+  }
 
   const user = username ? await db.user.findFirst({ where: { username, deletedAt: null } }) : null;
 

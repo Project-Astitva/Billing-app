@@ -4,7 +4,17 @@ import { db } from "@/lib/db";
 import { todayInIndia } from "@/lib/billing/dates";
 import { ValidationError } from "@/server/errors";
 import { hasTestDatabase, lastAudit, makeCustomer, makeUser, resetSettings } from "../../../test/db-helpers";
-import { cancelBill, createDraft, deleteDraft, getBill, issueBill, listBills, recordPayment, updateDraft } from "./index";
+import {
+  cancelBill,
+  createDraft,
+  deleteDraft,
+  editIssuedBill,
+  getBill,
+  issueBill,
+  listBills,
+  recordPayment,
+  updateDraft,
+} from "./index";
 import type { BillingContext, BillLineInput, DraftInputRaw } from "./index";
 
 const ALL: Permission[] = [
@@ -344,7 +354,7 @@ describe.skipIf(!hasTestDatabase)("billing core", () => {
 
   // ─── Lock rules ───
 
-  it("an issued bill can't be edited or deleted – not even directly in the database", async () => {
+  it("an issued bill can't be changed as a draft or deleted – not even directly in the database", async () => {
     const issued = await issueBill(staff, (await createDraft(staff, draft(gujaratCustomer))).id);
 
     await expect(updateDraft(staff, issued.id, draft(gujaratCustomer))).rejects.toThrow(/can't be edited/);
@@ -363,6 +373,96 @@ describe.skipIf(!hasTestDatabase)("billing core", () => {
     await expect(db.bill.update({ where: { id: issued.id }, data: { paymentStatus: "partly_paid" } })).rejects.toThrow(
       /payments add up to/,
     );
+  });
+
+  // ─── Editing an issued bill ───
+
+  it("edits an issued bill: new lines and totals, same number, fresh customer details, logged", async () => {
+    const issued = await issueBill(staff, (await createDraft(staff, draft(gujaratCustomer))).id);
+    await db.customer.update({ where: { id: gujaratCustomer }, data: { address: "New Address, Ring Road" } });
+
+    const edited = await editIssuedBill(
+      staff,
+      issued.id,
+      draft(gujaratCustomer, { lines: [line(), line({ name: "Hosting", ratePaise: 500_000 })], notes: "Revised" }),
+    );
+    expect(edited).toMatchObject({
+      status: "issued",
+      number: issued.number,
+      account: "astitva",
+      financialYear: issued.financialYear,
+      issuedAt: issued.issuedAt,
+      subtotal: 1_500_000,
+      grandTotal: 1_770_000,
+      notes: "Revised",
+      editedById: staff.actor.id,
+    });
+    expect(edited.items.map((l) => l.name)).toEqual(["Website design", "Hosting"]);
+    expect(edited.customerSnapshot).toMatchObject({ address: "New Address, Ring Road" });
+    expect(edited.businessSnapshot).toEqual(issued.businessSnapshot);
+    expect(await lastAudit(issued.id, "bill.edit_issued")).not.toBeNull();
+
+    // The next bill still gets the next number.
+    const next = await issueBill(staff, (await createDraft(staff, draft(gujaratCustomer))).id);
+    expect(sequenceOf(next.number)).toBe(sequenceOf(issued.number) + 1);
+  });
+
+  it("an issued bill keeps its account and financial year, and a date in number order", async () => {
+    const earlier = await issueBill(staff, (await createDraft(staff, draft(gujaratCustomer))).id); // dated today
+    const bill = await issueBill(staff, (await createDraft(staff, draft(gujaratCustomer))).id);
+
+    await expect(editIssuedBill(staff, bill.id, draft(gujaratCustomer, { account: "cosmox" }))).rejects.toThrow(/account can't change/);
+    await expect(editIssuedBill(staff, bill.id, draft(gujaratCustomer, { date: daysFromToday(1) }))).rejects.toThrow(/future/);
+    // A bill issued before it is dated today, so this one can't move to yesterday.
+    await expect(editIssuedBill(staff, bill.id, draft(gujaratCustomer, { date: daysFromToday(-1) }))).rejects.toThrow(
+      /issued just before/,
+    );
+    await expect(editIssuedBill(staff, bill.id, draft(null))).rejects.toThrow(/Choose a customer/);
+    expect(earlier.date).toEqual(bill.date);
+  });
+
+  it("an edited total can't drop below what's paid; the payment status follows the new total", async () => {
+    const issued = await issueBill(staff, (await createDraft(staff, draft(gujaratCustomer))).id); // ₹11,800
+    await recordPayment(staff, issued.id, { amountPaise: 1_180_000, date: todayInIndia(), mode: "upi" });
+
+    await expect(editIssuedBill(staff, issued.id, draft(gujaratCustomer, { lines: [line({ ratePaise: 500_000 })] }))).rejects.toThrow(
+      /already paid/,
+    );
+    const bigger = await editIssuedBill(staff, issued.id, draft(gujaratCustomer, { lines: [line({ ratePaise: 2_000_000 })] }));
+    expect(bigger).toMatchObject({ grandTotal: 2_360_000, amountPaid: 1_180_000, paymentStatus: "partly_paid" });
+  });
+
+  it("cancelled bills and drafts aren't edited this way; it needs bills.edit", async () => {
+    const issued = await issueBill(staff, (await createDraft(staff, draft(gujaratCustomer))).id);
+    const viewer = await actorWith(["bills.view", "bills.view_all"]);
+    await expect(editIssuedBill(viewer, issued.id, draft(gujaratCustomer))).rejects.toThrow(/permission/);
+
+    const aDraft = await createDraft(staff, draft(gujaratCustomer));
+    await expect(editIssuedBill(staff, aDraft.id, draft(gujaratCustomer))).rejects.toThrow(/still a draft/);
+
+    await cancelBill(staff, issued.id, "Wrong customer");
+    await expect(editIssuedBill(staff, issued.id, draft(gujaratCustomer))).rejects.toThrow(/cancelled/);
+  });
+
+  it("the database opens an issued bill only for an approved edit of that same bill", async () => {
+    const a = await issueBill(staff, (await createDraft(staff, draft(gujaratCustomer))).id);
+    const b = await issueBill(staff, (await createDraft(staff, draft(gujaratCustomer))).id);
+
+    // Lock opened for bill A: bill B is still locked, and A's number can't change.
+    await expect(
+      db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT set_config('app.edit_issued_bill', ${a.id}, true)`;
+        await tx.bill.update({ where: { id: b.id }, data: { notes: "sneaky" } });
+      }),
+    ).rejects.toThrow(/locked/);
+    await expect(
+      db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT set_config('app.edit_issued_bill', ${a.id}, true)`;
+        await tx.bill.update({ where: { id: a.id }, data: { number: "PA9999" } });
+      }),
+    ).rejects.toThrow(/keeps its number/);
+    // The opening ends with the transaction.
+    await expect(db.bill.update({ where: { id: a.id }, data: { notes: "later" } })).rejects.toThrow(/locked/);
   });
 
   it("cancels an unpaid bill with a reason; the number stays used", async () => {

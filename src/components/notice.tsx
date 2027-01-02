@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * A full-width message box (PrimeReact Message): green for success, amber for a warning, red for an
- * error, blue for information. An optional bold title goes above the text.
+ * error, grey for information. An optional bold title goes above the text.
  */
 export function Notice({
   severity,

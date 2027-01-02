@@ -8,7 +8,7 @@ import { paiseToRupeesInput } from "@/lib/billing/money";
 import { requirePermission } from "@/server/auth/session";
 import { billFormOptions, getBill } from "@/server/billing";
 import { webContext } from "@/server/web-context";
-import { saveDraftAction } from "../../actions";
+import { saveDraftAction, saveIssuedBillAction } from "../../actions";
 import { BillForm } from "../../bill-form";
 
 export default async function EditBillPage({ params }: { params: Promise<{ id: string }> }) {
@@ -17,7 +17,8 @@ export default async function EditBillPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const bill = await getBill(ctx, id);
   if (!bill) notFound();
-  if (bill.status !== "draft") redirect(`/bills/${id}`); // issued bills are locked
+  if (bill.status === "cancelled") redirect(`/bills/${id}`); // cancelled bills never change
+  const issued = bill.status === "issued";
 
   const options = await billFormOptions(ctx);
   // A draft may point at a customer that was deleted since; keep it selectable so the form still shows it.
@@ -39,15 +40,20 @@ export default async function EditBillPage({ params }: { params: Promise<{ id: s
   return (
     <div className="grid gap-6">
       <PageHeader
-        back={{ href: `/bills/${id}`, label: "Back to the draft" }}
-        title="Edit draft"
-        description="Change anything you like, even the account. The bill gets its number only when it is issued."
+        back={{ href: `/bills/${id}`, label: issued ? `Back to ${bill.number}` : "Back to the draft" }}
+        title={issued ? `Edit ${bill.number}` : "Edit draft"}
+        description={
+          issued
+            ? "This bill is already issued. It keeps its number and account; everything else can change. The customer's details are taken fresh from the customer list."
+            : "Change anything you like, even the account. The bill gets its number only when it is issued."
+        }
       />
       <BillForm
-        action={saveDraftAction.bind(null, id)}
+        action={issued ? saveIssuedBillAction.bind(null, id) : saveDraftAction.bind(null, id)}
         options={options}
         canAddCustomers={hasPermission(user, "masters.manage")}
-        submitLabel="Save draft"
+        submitLabel={issued ? "Save changes" : "Save draft"}
+        issuedNumber={issued ? bill.number! : undefined}
         initial={{
           account: bill.account,
           customerId: bill.customerId ?? "",

@@ -339,7 +339,7 @@ export function SettingsForm({
         </Card>
       </section>
 
-      <div className="sticky bottom-4 z-20 flex items-center justify-between gap-4 rounded-xl border bg-card/95 px-5 py-3.5 shadow-raised backdrop-blur-md">
+      <div className="sticky bottom-4 z-20 flex items-center justify-between gap-4 rounded-lg border bg-card px-5 py-3.5 shadow-raised">
         <span className="text-sm text-muted-foreground">Changes apply to bills saved from now on.</span>
         <Button type="submit" loading={pending} label={pending ? "Saving…" : "Save settings"} />
       </div>

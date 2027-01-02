@@ -3,8 +3,8 @@
 import { redirect } from "next/navigation";
 import type { FormState } from "@/lib/form-state";
 import { changeOwnPassword } from "@/server/auth/change-password";
-import { requireUser, startSession } from "@/server/auth/session";
-import { UserError } from "@/server/errors";
+import { endSession, requireUser, startSession } from "@/server/auth/session";
+import { SessionEndedError, UserError } from "@/server/errors";
 import { getRequestMeta } from "@/server/request-meta";
 
 export async function changePasswordAction(_prev: FormState, form: FormData): Promise<FormState> {
@@ -26,6 +26,10 @@ export async function changePasswordAction(_prev: FormState, form: FormData): Pr
       mustChangePassword: updated.mustChangePassword,
     });
   } catch (error) {
+    if (error instanceof SessionEndedError) {
+      await endSession();
+      redirect("/login");
+    }
     if (error instanceof UserError) return { status: "error", message: error.message };
     throw error;
   }

@@ -42,12 +42,15 @@ export function BillForm({
   initial,
   submitLabel,
   canAddCustomers,
+  issuedNumber,
 }: {
   action: (prev: FormState, values: BillFormValues) => Promise<FormState>;
   options: BillFormOptions;
   initial: BillFormValues;
   submitLabel: string;
   canAddCustomers: boolean;
+  /** Set when editing an already issued bill (e.g. "PA0003"): its account can't change. */
+  issuedNumber?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, IDLE);
   const [values, setValues] = useState(initial);
@@ -130,12 +133,20 @@ export function BillForm({
           <SectionTitle
             icon={Building2}
             title="Account"
-            description="Which business this bill is from. You can change it until the bill is issued."
+            description={
+              issuedNumber
+                ? `${issuedNumber} belongs to this account, so it can't change.`
+                : "Which business this bill is from. You can change it until the bill is issued."
+            }
           />
         }
       >
         <div className="grid gap-3">
-          <AccountPicker accounts={options.accounts} value={values.account} onChange={(a) => set("account", a)} />
+          <AccountPicker
+            accounts={issuedNumber ? options.accounts.filter((a) => a.account === values.account) : options.accounts}
+            value={values.account}
+            onChange={(a) => set("account", a)}
+          />
           {err("account") && <p className="text-sm text-destructive">{err("account")}</p>}
           {account && !account.gst && (
             <p className="flex w-fit items-start gap-2 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
@@ -509,13 +520,15 @@ export function BillForm({
       )}
 
       {/* Stays at the bottom of the screen so the total and the save button are always in reach. */}
-      <div className="sticky bottom-4 z-20 flex flex-wrap items-center gap-4 rounded-xl border bg-card/95 px-5 py-3.5 shadow-raised backdrop-blur-md">
+      <div className="sticky bottom-4 z-20 flex flex-wrap items-center gap-4 rounded-lg border bg-card px-5 py-3.5 shadow-raised">
         <div className="grid">
           <span className="text-xs text-muted-foreground">Grand total</span>
           <span className="text-lg font-bold text-ink tabular-nums">{formatINR(preview.grandTotal)}</span>
         </div>
         <span className="hidden text-sm text-muted-foreground md:block">
-          {account
+          {issuedNumber
+            ? `${issuedNumber} keeps its number. The change is saved in the activity log.`
+            : account
             ? `Saved as a ${account.label} draft. It gets its number (like ${account.numberExample}) when you issue it.`
             : "Saved as a draft. It gets a number only when you issue it."}
         </span>
@@ -550,7 +563,7 @@ function AccountPicker({
           <label
             key={a.account}
             className={cn(
-              "relative grid cursor-pointer gap-1.5 rounded-lg border bg-card p-4 transition-all hover:border-primary/40",
+              "relative grid cursor-pointer gap-1.5 rounded-lg border bg-card p-4 transition-colors hover:border-foreground",
               checked && "border-primary bg-accent ring-1 ring-primary",
             )}
           >
@@ -567,8 +580,8 @@ function AccountPicker({
             <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span
                 className={cn(
-                  "rounded-full px-2 py-0.5 font-semibold",
-                  a.gst ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
+                  "rounded-sm px-2 py-0.5 font-semibold",
+                  a.gst ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
                 )}
               >
                 {a.gst ? "With GST" : "No GST"}

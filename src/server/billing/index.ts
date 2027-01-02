@@ -9,6 +9,7 @@ import "server-only";
 
 export { createDraft, updateDraft, deleteDraft } from "./drafts";
 export { issueBill } from "./issue";
+export { editIssuedBill } from "./edit-issued";
 export { cancelBill } from "./cancel";
 export { recordPayment, reversePayment, type PaymentInputRaw } from "./payments";
 export { BILL_VIEWS, billSummary, customerBalances, getBill, isBillView, listBills, type BillFilter, type BillView } from "./queries";

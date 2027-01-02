@@ -39,7 +39,7 @@ export function BillActions({ bill, can }: Props) {
           run={issueBillAction.bind(null, bill.id)}
           confirmText={
             bill.hasCustomer
-              ? "Issue this bill? It gets the next bill number and can't be edited afterwards."
+              ? "Issue this bill? It gets the next bill number. You can still edit it afterwards."
               : "This draft has no customer yet. Choose one first (Edit draft)."
           }
         />
@@ -55,10 +55,10 @@ export function BillActions({ bill, can }: Props) {
           {isDraft ? "Preview PDF" : "Download PDF"}
         </a>
       )}
-      {isDraft && can.edit && (
+      {bill.status !== "cancelled" && can.edit && (
         <Link className={linkButton({ severity: "secondary", outlined: true, className: "w-full" })} href={`/bills/${bill.id}/edit`}>
           <Pencil />
-          Edit draft
+          {isDraft ? "Edit draft" : "Edit bill"}
         </Link>
       )}
       {isDraft && can.cancel && (

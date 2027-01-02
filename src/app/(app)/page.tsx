@@ -75,16 +75,12 @@ export default async function Home({
       {summary ? (
         <>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1.35fr_1fr_1fr]">
-            {/* The month's billing is the number people look for first, so it gets the brand colour. */}
-            <div className="relative overflow-hidden rounded-xl bg-panel p-6 text-white shadow-raised dark:ring-1 dark:ring-white/10 md:col-span-2 xl:col-span-1">
-              <div
-                aria-hidden
-                className="absolute -top-24 -right-16 size-64 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--pa-accent)_55%,transparent),transparent_70%)]"
-              />
-              <div className="relative grid gap-5">
+            {/* The month's billing is the number people look for first, so it is the one solid block. */}
+            <div className="rounded-lg border border-panel bg-panel p-6 text-white dark:border-border md:col-span-2 xl:col-span-1">
+              <div className="grid gap-5">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium text-white/70">Issued this month</span>
-                  <span className="flex size-9 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
+                  <span className="flex size-9 items-center justify-center rounded-sm border border-white/20">
                     <IndianRupee className="size-[18px]" />
                   </span>
                 </div>
@@ -174,8 +170,9 @@ export default async function Home({
 }
 
 const TONES = {
-  amber: "bg-amber-50 text-amber-700 ring-amber-600/15 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20",
-  slate: "bg-muted text-muted-foreground ring-border",
+  // Status colour: bills still waiting for payment.
+  amber: "border-amber-600/30 text-amber-700 dark:border-amber-400/30 dark:text-amber-300",
+  slate: "text-muted-foreground",
 };
 
 function StatTile({
@@ -196,11 +193,11 @@ function StatTile({
   return (
     <Link
       href={href}
-      className="group grid gap-5 rounded-xl border bg-card p-6 shadow-card transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-raised"
+      className="group grid gap-5 rounded-lg border bg-card p-6 transition-colors hover:border-foreground"
     >
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-muted-foreground">{label}</span>
-        <span className={cn("flex size-9 items-center justify-center rounded-lg ring-1", TONES[tone])}>
+        <span className={cn("flex size-9 items-center justify-center rounded-sm border", TONES[tone])}>
           <Icon className="size-[18px]" />
         </span>
       </div>

@@ -1,4 +1,7 @@
 import type { NextConfig } from "next";
+import { securityHeaders } from "./src/lib/security-headers";
+
+const isDev = process.env.NODE_ENV !== "production";
 
 const pdfFiles = ["./assets/fonts/**/*", "./public/logo.png", "./public/upi-*.png"];
 
@@ -13,6 +16,12 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/bills/[id]/pdf": pdfFiles,
     "/api/telegram/webhook": pdfFiles,
+  },
+  // Don't announce "X-Powered-By: Next.js" to every visitor.
+  poweredByHeader: false,
+  // Security headers on every response (see src/lib/security-headers.ts).
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders(isDev) }];
   },
 };
 

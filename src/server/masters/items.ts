@@ -59,6 +59,8 @@ export async function updateItem(ctx: BillingContext, id: string, raw: unknown) 
 }
 
 export async function setItemDeleted(ctx: BillingContext, id: string, deleted: boolean) {
+  // Server actions can be called with any value, not only what our button sends.
+  if (typeof deleted !== "boolean") throw new UserError("Invalid request");
   await requireBillingPermission(ctx, "masters.manage", deleted ? "delete items" : "restore items");
   return db.$transaction(async (tx) => {
     const before = await tx.item.findUnique({ where: { id } });
