@@ -99,7 +99,7 @@ function SidebarContent({
     if (signOutConfirmed.current) return;
     event.preventDefault();
     const form = event.currentTarget;
-    const ok = await askToConfirm("You will need your username and password to sign in again.", {
+    const ok = await askToConfirm("Are you sure you want to logout?", {
       header: "Sign out?",
       acceptLabel: "Sign out",
       rejectLabel: "Cancel",
