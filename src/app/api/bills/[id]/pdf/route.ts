@@ -38,7 +38,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     });
   } catch (error) {
     if (error instanceof UserError) return NextResponse.json({ error: error.message }, { status: 403 });
-    throw error;
+    // The details go to the server log only; the browser gets a plain message, not a blank error page.
+    console.error("PDF for bill", id, "failed:", error);
+    return NextResponse.json({ error: "Couldn't make the PDF. Please try again, or tell the admin." }, { status: 500 });
   }
 }
 
