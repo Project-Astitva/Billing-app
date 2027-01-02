@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { startTransition, useActionState } from "react";
 import { Button } from "primereact/button";
 import { askToConfirm } from "@/components/confirm";
 import { Notice } from "@/components/notice";
 import { IDLE, type FormState } from "@/lib/form-state";
+import { linkButton } from "@/lib/prime";
 import {
   deleteUserAction,
   resetPasswordAction,
@@ -55,6 +57,7 @@ function ActionButton({
 
 export function UserActions({
   user,
+  isSelf = false,
 }: {
   user: {
     id: string;
@@ -63,7 +66,19 @@ export function UserActions({
     isDeleted: boolean;
     isLocked: boolean;
   };
+  /** The signed-in admin is looking at their own account. */
+  isSelf?: boolean;
 }) {
+  if (isSelf) {
+    return (
+      <div className="grid gap-2.5 text-sm text-muted-foreground">
+        <p>This is your own account. Resetting, disabling or deleting it here would sign you out.</p>
+        <Link href="/change-password" className={linkButton({ outlined: true })}>
+          Change my password
+        </Link>
+      </div>
+    );
+  }
   if (user.isDeleted) {
     return <ActionButton label="Restore user" run={restoreUserAction.bind(null, user.id)} />;
   }

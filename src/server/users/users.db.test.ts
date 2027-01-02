@@ -73,14 +73,27 @@ describe.skipIf(!hasTestDatabase)("user service", () => {
     expect((await db.user.findUniqueOrThrow({ where: { id: target.id } })).isActive).toBe(false);
   });
 
+  // Regression: an admin reset their own password on the Users page and was locked out – the
+  // reset signs the account out before the one-time temporary password can be read.
+  it("won't reset, disable or delete your own account", async () => {
+    const { admin, actor } = await newAdmin();
+    await expect(resetPassword(actor, admin.id, meta)).rejects.toThrow(/own account/);
+    await expect(setUserActive(actor, admin.id, false, meta)).rejects.toThrow(/own account/);
+    await expect(deleteUser(actor, admin.id, meta)).rejects.toThrow(/own account/);
+    const row = await db.user.findUniqueOrThrow({ where: { id: admin.id } });
+    expect(row).toMatchObject({ isActive: true, deletedAt: null, mustChangePassword: admin.mustChangePassword, sessionVersion: admin.sessionVersion });
+  });
+
   it("never lets the last active admin be demoted, disabled or deleted", async () => {
     const { admin, actor } = await newAdmin();
     await makeOnlyActiveAdmin(admin.id);
     const self = { name: admin.name, username: admin.username, permissions: [], telegramUserId: null };
+    // A disabled admin acting on the last active one (nobody may disable or delete themselves).
+    const other = { id: (await makeUser({ role: "admin", isActive: false })).id, role: "admin" as const };
 
     await expect(updateUser(actor, admin.id, { ...self, role: "user" }, meta)).rejects.toThrow(/last active admin/);
-    await expect(setUserActive(actor, admin.id, false, meta)).rejects.toThrow(/last active admin/);
-    await expect(deleteUser(actor, admin.id, meta)).rejects.toThrow(/last active admin/);
+    await expect(setUserActive(other, admin.id, false, meta)).rejects.toThrow(/last active admin/);
+    await expect(deleteUser(other, admin.id, meta)).rejects.toThrow(/last active admin/);
 
     // With a second admin, it's allowed.
     await createUser(actor, input({ role: "admin" }), meta);
